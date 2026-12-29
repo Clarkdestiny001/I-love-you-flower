@@ -14,15 +14,15 @@ export interface PhaseInfo {
   jumpTime: number;
 }
 
-export const SEQUENCE_DURATION = 34.0;
+export const SEQUENCE_DURATION = 24.0;
 
 export const SEQUENCE_PHASES: PhaseInfo[] = [
-  { id: "converge", label: "Converge", start: 0.0, end: 4.5, jumpTime: 1.6 },
-  { id: "bud", label: "Bud", start: 4.5, end: 9.0, jumpTime: 6.8 },
-  { id: "bloom", label: "Bloom", start: 9.0, end: 17.5, jumpTime: 15.2 },
-  { id: "macro", label: "Macro", start: 17.5, end: 23.0, jumpTime: 20.2 },
-  { id: "underside", label: "Underside", start: 23.0, end: 26.8, jumpTime: 25.0 },
-  { id: "orbit", label: "Orbit", start: 26.8, end: SEQUENCE_DURATION, jumpTime: 29.8 },
+  { id: "converge", label: "Converge", start: 0.0, end: 2.2, jumpTime: 1.0 },
+  { id: "bud", label: "Bud", start: 2.2, end: 4.0, jumpTime: 3.1 },
+  { id: "bloom", label: "Bloom", start: 4.0, end: 10.2, jumpTime: 8.4 },
+  { id: "macro", label: "Macro", start: 10.2, end: 15.0, jumpTime: 12.6 },
+  { id: "underside", label: "Underside", start: 15.0, end: 18.4, jumpTime: 16.8 },
+  { id: "orbit", label: "Orbit", start: 18.4, end: SEQUENCE_DURATION, jumpTime: 21.0 },
 ];
 
 export interface Vec3 {
@@ -82,37 +82,37 @@ interface Keyframe {
 }
 
 /**
- * Refined camera choreography giving generous velvety black margin above the bottom dock
- * and clean readable framing at every moment of the sequence.
+ * Crisp, movie-paced camera choreography keeping the full rose, stem, and tappable
+ * green leaves cleanly framed above the title at every moment.
  */
 const CAMERA_KEYFRAMES: Keyframe[] = [
-  // Converge intro: wide sweeping frontal view of the delicate swirling phrase nebula
-  { t: 0.0, pos: { x: -0.5, y: 1.2, z: 12.6 }, target: { x: 0, y: 0.2, z: 0 }, fov: 42 },
-  { t: 2.2, pos: { x: 0.2, y: 0.85, z: 11.4 }, target: { x: 0, y: 0.0, z: 0 }, fov: 41 },
-  { t: 4.5, pos: { x: 0.0, y: 0.55, z: 10.6 }, target: { x: 0, y: -0.45, z: 0 }, fov: 40 },
+  // Converge intro: brisk magical phrase cloud swirling inward
+  { t: 0.0, pos: { x: -0.4, y: 1.0, z: 12.6 }, target: { x: 0, y: -0.5, z: 0 }, fov: 42 },
+  { t: 1.4, pos: { x: 0.2, y: 0.75, z: 11.8 }, target: { x: 0, y: -0.85, z: 0 }, fov: 41 },
+  { t: 2.8, pos: { x: 0.1, y: 0.55, z: 11.4 }, target: { x: 0, y: -1.3, z: 0 }, fov: 40 },
 
-  // Bud phase: full upright tulip bud + graceful slender green stem floating cleanly in black space
-  { t: 7.0, pos: { x: 1.15, y: 0.85, z: 10.2 }, target: { x: 0, y: -0.55, z: 0 }, fov: 40 },
-  { t: 9.2, pos: { x: 1.65, y: 1.65, z: 9.8 }, target: { x: 0, y: -0.25, z: 0 }, fov: 40 },
+  // Bud phase: full upright bud + crisp green stem & tappable leaves
+  { t: 4.5, pos: { x: 1.25, y: 0.6, z: 12.2 }, target: { x: 0, y: -1.8, z: 0 }, fov: 40 },
+  { t: 6.2, pos: { x: 1.7, y: 1.35, z: 11.6 }, target: { x: 0, y: -1.5, z: 0 }, fov: 40 },
 
-  // Bloom phase: sweeps up and slightly back to frame the entire lush rosette cleanly above the dock
-  { t: 12.5, pos: { x: 1.0, y: 4.8, z: 8.8 }, target: { x: 0, y: 0.35, z: 0 }, fov: 40 },
-  { t: 15.2, pos: { x: -0.35, y: 7.6, z: 6.8 }, target: { x: 0, y: 0.45, z: 0 }, fov: 40 },
-  { t: 17.5, pos: { x: -0.9, y: 6.7, z: 6.4 }, target: { x: 0, y: 0.45, z: 0 }, fov: 40 },
+  // Bloom phase: sweeps up smoothly as the petals unfurl into a full sculpted rose
+  { t: 8.8, pos: { x: 0.9, y: 5.5, z: 11.6 }, target: { x: 0, y: -1.65, z: 0 }, fov: 40 },
+  { t: 10.6, pos: { x: -0.35, y: 8.8, z: 9.8 }, target: { x: 0, y: -1.55, z: 0 }, fov: 40 },
+  { t: 12.2, pos: { x: -0.85, y: 7.8, z: 9.0 }, target: { x: 0, y: -1.35, z: 0 }, fov: 40 },
 
-  // Macro dive: gracefully glides across the curved face of layered outer-mid petals
-  { t: 19.2, pos: { x: 0.0, y: 2.95, z: 3.15 }, target: { x: 0.15, y: 1.25, z: 0.25 }, fov: 43 },
-  { t: 21.0, pos: { x: 0.55, y: 2.75, z: 2.85 }, target: { x: -0.05, y: 1.15, z: 0.15 }, fov: 43 },
-  { t: 22.8, pos: { x: 1.05, y: 2.55, z: 3.45 }, target: { x: 0.0, y: 0.95, z: 0.0 }, fov: 42 },
+  // Macro dive: gracefully glides across crisp readable multilingual serif text
+  { t: 13.6, pos: { x: 0.0, y: 2.95, z: 3.15 }, target: { x: 0.12, y: 1.12, z: 0.22 }, fov: 43 },
+  { t: 15.2, pos: { x: 0.55, y: 2.72, z: 2.85 }, target: { x: -0.05, y: 1.02, z: 0.14 }, fov: 43 },
+  { t: 17.0, pos: { x: 1.05, y: 2.52, z: 3.45 }, target: { x: 0.0, y: 0.85, z: 0.0 }, fov: 42 },
 
-  // Underside pullback: reveals the green text stem, flared calyx sepals & lacy underside
-  { t: 24.4, pos: { x: 1.85, y: -2.25, z: 6.2 }, target: { x: 0, y: 0.15, z: 0 }, fov: 41 },
-  { t: 26.6, pos: { x: 2.35, y: -1.15, z: 8.6 }, target: { x: 0, y: -0.45, z: 0 }, fov: 40 },
+  // Underside pullback: showcases the emerald stem, flared calyx sepals, and tappable leaves
+  { t: 18.6, pos: { x: 2.1, y: -1.75, z: 10.8 }, target: { x: 0, y: -1.45, z: 0 }, fov: 41 },
+  { t: 20.4, pos: { x: 2.5, y: -0.95, z: 12.8 }, target: { x: 0, y: -1.9, z: 0 }, fov: 40 },
 
-  // Heroic full bloom orbit: full stem + lush pink bloom centered cleanly in black void
-  { t: 28.8, pos: { x: 1.5, y: 1.65, z: 11.2 }, target: { x: 0, y: -0.75, z: 0 }, fov: 39 },
-  { t: 31.6, pos: { x: -0.9, y: 2.15, z: 11.4 }, target: { x: 0, y: -0.75, z: 0 }, fov: 39 },
-  { t: 34.0, pos: { x: -0.5, y: 1.2, z: 12.6 }, target: { x: 0, y: 0.2, z: 0 }, fov: 42 },
+  // Heroic full bloom orbit: full pink rose + stem + broad green leaves
+  { t: 22.4, pos: { x: 1.65, y: 1.4, z: 15.0 }, target: { x: 0, y: -2.45, z: 0 }, fov: 40 },
+  { t: 24.4, pos: { x: -1.0, y: 1.85, z: 15.2 }, target: { x: 0, y: -2.45, z: 0 }, fov: 40 },
+  { t: 26.0, pos: { x: -0.4, y: 1.0, z: 14.4 }, target: { x: 0, y: -1.15, z: 0 }, fov: 42 },
 ];
 
 function sampleCamera(time: number): CameraPose {
@@ -151,13 +151,13 @@ export function evaluateSequence(rawTime: number): SequenceState {
   const time = Math.max(0, Math.min(SEQUENCE_DURATION, rawTime));
   const phase = getPhaseForTime(time);
 
-  const convergeProgress = smootherstep(0.15, 4.4, time);
-  const flowerAlpha = smoothstep(1.9, 4.1, time);
-  const stemAlpha = smoothstep(2.3, 4.4, time);
-  const cloudFadeIn = smoothstep(0.0, 0.9, time);
-  const cloudFadeOut = 1.0 - smoothstep(3.1, 4.9, time);
+  const convergeProgress = smootherstep(0.1, 2.7, time);
+  const flowerAlpha = smoothstep(1.0, 2.6, time);
+  const stemAlpha = smoothstep(1.2, 2.8, time);
+  const cloudFadeIn = smoothstep(0.0, 0.5, time);
+  const cloudFadeOut = 1.0 - smoothstep(2.0, 3.2, time);
   const cloudAlpha = cloudFadeIn * cloudFadeOut;
-  const bloomProgress = smootherstep(8.2, 16.4, time);
+  const bloomProgress = smootherstep(5.6, 11.4, time);
 
   const camera = sampleCamera(time);
 

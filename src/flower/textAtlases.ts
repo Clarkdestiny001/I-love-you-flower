@@ -54,7 +54,6 @@ function drawDenseTextAtlas(
   ctx.textAlign = "left";
 
   const rand = createSeededRandom(seed);
-  // Create a shuffled pool so all 117 languages appear evenly across the atlas
   const shuffled = [...phrases];
   const getNextPhrase = (() => {
     let cursor = 0;
@@ -77,23 +76,22 @@ function drawDenseTextAtlas(
     };
   })();
 
-  // Pack crisp dense rows of serif text edge-to-edge so tiling wraps seamlessly
-  const baseLineHeight = 46;
-  let y = 38;
+  // Balanced crisp resolution for instant mobile load & razor-sharp readable glyphs
+  const baseLineHeight = 42;
+  let y = 30;
 
-  while (y < height + 10) {
-    let x = -Math.floor(rand() * 140);
-    while (x < width + 20) {
+  while (y < height + 6) {
+    let x = -Math.floor(rand() * 70);
+    while (x < width + 10) {
       const phrase = getNextPhrase();
-      const fontSize = 32 + Math.floor(rand() * 8); // 32..39px crisp varied serif scale
-      const alpha = 0.84 + rand() * 0.16;
-      const weight = rand() > 0.45 ? "500" : "400";
+      const fontSize = 20 + Math.floor(rand() * 4); // 20..23px crisp serif on 1024 atlas
+      const alpha = 0.94 + rand() * 0.06;
+      const weight = rand() > 0.35 ? "600" : "500";
 
       ctx.font = `${weight} ${fontSize}px ${fontStackForHint(phrase.font)}`;
       ctx.fillStyle = `rgba(255, 255, 255, ${alpha.toFixed(3)})`;
       ctx.fillText(phrase.text, x, y);
 
-      // Wrap seamlessly across left/right edges for clean RepeatWrapping
       const measured = ctx.measureText(phrase.text).width;
       if (x + measured > width) {
         ctx.fillText(phrase.text, x - width, y);
@@ -101,13 +99,10 @@ function drawDenseTextAtlas(
         ctx.fillText(phrase.text, x + width, y);
       }
 
-      x += measured + 26 + Math.floor(rand() * 24);
+      x += measured + 28 + Math.floor(rand() * 20);
     }
     y += baseLineHeight;
   }
-
-  // Fill a subtle bottom-to-top echo if near bottom seam
-  ctx.globalCompositeOperation = "source-over";
 }
 
 function drawPhraseSpriteAtlas(
@@ -134,19 +129,17 @@ function drawPhraseSpriteAtlas(
     const cx = col * cellW + cellW * 0.5;
     const cy = row * cellH + cellH * 0.5;
 
-    // Fit phrase cleanly inside its cell with generous padding
-    let fontSize = 30;
+    let fontSize = 18;
     const stack = fontStackForHint(phrase.font);
-    ctx.font = `400 ${fontSize}px ${stack}`;
+    ctx.font = `500 ${fontSize}px ${stack}`;
     const maxW = cellW * 0.88;
-    let w = ctx.measureText(phrase.text).width;
+    const w = ctx.measureText(phrase.text).width;
     if (w > maxW) {
-      fontSize = Math.max(15, Math.floor((fontSize * maxW) / w));
-      ctx.font = `400 ${fontSize}px ${stack}`;
+      fontSize = Math.max(10, Math.floor((fontSize * maxW) / w));
+      ctx.font = `500 ${fontSize}px ${stack}`;
     }
 
-    // Soft whisper halo behind each floating phrase for intro readability
-    ctx.fillStyle = "rgba(255, 255, 255, 0.96)";
+    ctx.fillStyle = "rgba(255, 255, 255, 0.98)";
     ctx.fillText(phrase.text, cx, cy);
   }
 }
@@ -160,16 +153,16 @@ export interface TextAtlasBundle {
 
 export function createTextAtlases(renderer: THREE.WebGLRenderer): TextAtlasBundle {
   const denseCanvas = document.createElement("canvas");
-  denseCanvas.width = 2048;
-  denseCanvas.height = 2048;
+  denseCanvas.width = 1024;
+  denseCanvas.height = 1024;
   drawDenseTextAtlas(denseCanvas, LOVE_PHRASES, 1170214);
 
   const phraseCanvas = document.createElement("canvas");
-  phraseCanvas.width = 2048;
-  phraseCanvas.height = 1024;
+  phraseCanvas.width = 1024;
+  phraseCanvas.height = 512;
   drawPhraseSpriteAtlas(phraseCanvas, LOVE_PHRASES);
 
-  const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  const maxAniso = Math.min(4, renderer.capabilities.getMaxAnisotropy());
 
   const denseTexture = new THREE.CanvasTexture(denseCanvas);
   denseTexture.wrapS = THREE.RepeatWrapping;

@@ -14,8 +14,8 @@ import { PHRASE_ATLAS_LAYOUT } from "./textAtlases";
  * so the entire flower head draws in ONE draw call at 60 FPS.
  */
 export function buildPetalGeometry(petals: PetalSpec[]): THREE.BufferGeometry {
-  const segU = 14;
-  const segV = 18;
+  const segU = 10;
+  const segV = 12;
   const vertsPerPetal = (segU + 1) * (segV + 1);
   const idxPerPetal = segU * segV * 6;
   const totalVerts = petals.length * vertsPerPetal;
@@ -113,17 +113,242 @@ export function buildPetalGeometry(petals: PetalSpec[]): THREE.BufferGeometry {
 }
 
 /**
+ * Builds an individual rose petal in local coordinates (origin at its curved center
+ * pivot, facing +Z) with its exact real size, cup depth, crown curve, and ruffles
+ * so Three.js raycasting, detaching, dragging, and rotating match 1:1 visually.
+ */
+export function buildSinglePetalGeometry(petal: PetalSpec): THREE.BufferGeometry {
+  const segU = 10;
+  const segV = 12;
+  const totalVerts = (segU + 1) * (segV + 1);
+  const totalIdx = segU * segV * 6;
+
+  const positions = new Float32Array(totalVerts * 3);
+  const uvs = new Float32Array(totalVerts * 2);
+  const localUVs = new Float32Array(totalVerts * 2);
+  const indices = new Uint32Array(totalIdx);
+
+  let vOffset = 0;
+  let iOffset = 0;
+
+  for (let iv = 0; iv <= segV; iv++) {
+    const v = iv / segV;
+    for (let iu = 0; iu <= segU; iu++) {
+      const u = iu / segU;
+      const p3 = vOffset * 3;
+      const p2 = vOffset * 2;
+
+      const uC = u - 0.5;
+      const baseNarrow = 0.22 + 0.78 * Math.pow(Math.sin(Math.min(1, v) * 1.98), 0.72);
+      const crownCurve =
+        v > 0.58
+          ? Math.sqrt(Math.max(0.03, 1.0 - Math.pow((v - 0.58) / 0.42, 2.0) * 0.86))
+          : 1.0;
+      const notch =
+        v > 0.84
+          ? 1.0 - 0.045 * Math.exp(-Math.pow(uC / 0.22, 2.0)) * ((v - 0.84) / 0.16)
+          : 1.0;
+
+      const x = uC * petal.width * baseNarrow * crownCurve * notch * 1.12;
+      const y = (v - 0.0) * petal.length;
+
+      const edgeMask = Math.max(0, Math.min(1, (v - 0.64) / 0.36)) * (0.2 + 0.8 * Math.abs(uC) * 2.0);
+      const ruffleWave =
+        Math.sin(u * petal.ruffleFreq * Math.PI * 2 + petal.rufflePhase) * petal.ruffleAmp * 0.75;
+      const zCup = -Math.pow(Math.abs(uC) * 2.0, 1.85) * petal.cupDepth * 0.85 * Math.sin(v * 2.95);
+      const tipCurl = Math.pow(v, 2.15) * petal.tipCurl * 0.38;
+
+      const z = zCup + tipCurl + ruffleWave * edgeMask;
+
+      positions[p3] = x;
+      positions[p3 + 1] = y;
+      positions[p3 + 2] = z;
+
+      uvs[p2] = petal.uvOffsetU + (u - 0.5) * petal.uvScaleU;
+      uvs[p2 + 1] = petal.uvOffsetV + v * petal.uvScaleV;
+
+      localUVs[p2] = u;
+      localUVs[p2 + 1] = v;
+
+      vOffset++;
+    }
+  }
+
+  for (let iv = 0; iv < segV; iv++) {
+    for (let iu = 0; iu < segU; iu++) {
+      const a = iv * (segU + 1) + iu;
+      const b = a + 1;
+      const c = a + (segU + 1);
+      const d = c + 1;
+      indices[iOffset++] = a;
+      indices[iOffset++] = b;
+      indices[iOffset++] = d;
+      indices[iOffset++] = a;
+      indices[iOffset++] = d;
+      indices[iOffset++] = c;
+    }
+  }
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+  geometry.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
+  geometry.setAttribute("aLocalUV", new THREE.BufferAttribute(localUVs, 2));
+  geometry.setIndex(new THREE.BufferAttribute(indices, 1));
+  geometry.computeVertexNormals();
+  geometry.computeBoundingSphere();
+  geometry.computeBoundingBox();
+  return geometry;
+}
+
+export interface MorphablePetalResult {
+  geometry: THREE.BufferGeometry;
+  budPositions: Float32Array;
+  openPositions: Float32Array;
+  budBaseRadius: number;
+  budBaseY: number;
+}
+
+/**
+ * Builds an individual rose petal with BOTH:
+ * - `budPositions`: plump lower belly hugging inward around a tight spiral dome crown
+ *   so the closed stage looks like a real folded teardrop rosebud (never a flaring cone!)
+ * - `openPositions`: lush cupped & ruffled open rose petal matching real size & text scale.
+ */
+export function buildMorphablePetalGeometry(petal: PetalSpec): MorphablePetalResult {
+  const segU = 10;
+  const segV = 12;
+  const totalVerts = (segU + 1) * (segV + 1);
+  const totalIdx = segU * segV * 6;
+
+  const t = petal.t;
+  const budBaseRadius = 0.09 + t * 0.27;
+  const budBaseY = -0.06 - t * 0.38;
+
+  const openPositions = new Float32Array(totalVerts * 3);
+  const budPositions = new Float32Array(totalVerts * 3);
+  const positions = new Float32Array(totalVerts * 3);
+  const uvs = new Float32Array(totalVerts * 2);
+  const localUVs = new Float32Array(totalVerts * 2);
+  const indices = new Uint32Array(totalIdx);
+
+  let vOffset = 0;
+  let iOffset = 0;
+
+  for (let iv = 0; iv <= segV; iv++) {
+    const v = iv / segV;
+    for (let iu = 0; iu <= segU; iu++) {
+      const u = iu / segU;
+      const p3 = vOffset * 3;
+      const p2 = vOffset * 2;
+      const uC = u - 0.5;
+
+      // 1. Open rose petal shape (matches real plucked petal size & ruffled rim)
+      const baseNarrow = 0.22 + 0.78 * Math.pow(Math.sin(Math.min(1, v) * 1.98), 0.72);
+      const crownCurve =
+        v > 0.58
+          ? Math.sqrt(Math.max(0.03, 1.0 - Math.pow((v - 0.58) / 0.42, 2.0) * 0.86))
+          : 1.0;
+      const notch =
+        v > 0.84
+          ? 1.0 - 0.045 * Math.exp(-Math.pow(uC / 0.22, 2.0)) * ((v - 0.84) / 0.16)
+          : 1.0;
+
+      const openX = uC * petal.width * baseNarrow * crownCurve * notch * 1.12;
+      const openY = v * petal.length;
+      const edgeMask = Math.max(0, Math.min(1, (v - 0.64) / 0.36)) * (0.2 + 0.8 * Math.abs(uC) * 2.0);
+      const ruffleWave =
+        Math.sin(u * petal.ruffleFreq * Math.PI * 2 + petal.rufflePhase) * petal.ruffleAmp * 0.75;
+      const zCup = -Math.pow(Math.abs(uC) * 2.0, 1.85) * petal.cupDepth * 0.85 * Math.sin(v * 2.95);
+      const tipCurl = Math.pow(v, 2.15) * petal.tipCurl * 0.38;
+      const openZ = zCup + tipCurl + ruffleWave * edgeMask;
+
+      openPositions[p3] = openX;
+      openPositions[p3 + 1] = openY;
+      openPositions[p3 + 2] = openZ;
+
+      // 2. Real folded teardrop rosebud shape: plump rounded belly + inward-tucking crown!
+      const budWidthEnv =
+        (0.32 + 0.68 * Math.pow(Math.sin(Math.min(1, v) * Math.PI * 0.82), 0.7)) *
+        (v > 0.72 ? Math.sqrt(Math.max(0.06, 1.0 - Math.pow((v - 0.72) / 0.28, 1.9) * 0.82)) : 1.0);
+      const budWidth = petal.width * (0.68 + t * 0.16) * budWidthEnv;
+      const budLen = petal.length * (0.88 - t * 0.08);
+
+      // Gentle cylindrical spiral embrace around the center axis
+      const arcAngle = uC * (0.72 + t * 0.34);
+      const belly = Math.sin(v * Math.PI * 0.84) * (0.26 + t * 0.44);
+      const tuck = Math.pow(v, 1.8) * (0.16 + t * 0.30);
+      const lipKiss = Math.pow(Math.max(0, (v - 0.86) / 0.14), 1.8) * (0.02 + t * 0.06);
+      const centerR = budBaseRadius + belly - tuck + lipKiss;
+      const wrapIn = Math.pow(Math.abs(uC) * 2.0, 1.7) * Math.min(0.45, centerR * 0.62) * Math.sin(Math.min(1, v) * Math.PI * 0.92);
+
+      // Twist slightly as petals shingle into a classic rosebud spiral swirl
+      const swirlShift = (v * 0.16) * (t * 0.6 + 0.4) * (petal.index % 2 === 0 ? 1 : 0.85);
+      const budX = uC * budWidth * Math.cos(arcAngle * 0.5) + swirlShift;
+      const budY = v * budLen;
+      const budZ = (belly - tuck + lipKiss) - wrapIn;
+
+      budPositions[p3] = budX;
+      budPositions[p3 + 1] = budY;
+      budPositions[p3 + 2] = budZ;
+
+      positions[p3] = budX;
+      positions[p3 + 1] = budY;
+      positions[p3 + 2] = budZ;
+
+      uvs[p2] = petal.uvOffsetU + (u - 0.5) * petal.uvScaleU;
+      uvs[p2 + 1] = petal.uvOffsetV + v * petal.uvScaleV;
+
+      localUVs[p2] = u;
+      localUVs[p2 + 1] = v;
+
+      vOffset++;
+    }
+  }
+
+  for (let iv = 0; iv < segV; iv++) {
+    for (let iu = 0; iu < segU; iu++) {
+      const a = iv * (segU + 1) + iu;
+      const b = a + 1;
+      const c = a + (segU + 1);
+      const d = c + 1;
+      indices[iOffset++] = a;
+      indices[iOffset++] = b;
+      indices[iOffset++] = d;
+      indices[iOffset++] = a;
+      indices[iOffset++] = d;
+      indices[iOffset++] = c;
+    }
+  }
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+  geometry.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
+  geometry.setAttribute("aLocalUV", new THREE.BufferAttribute(localUVs, 2));
+  geometry.setIndex(new THREE.BufferAttribute(indices, 1));
+  geometry.computeVertexNormals();
+  // Generous bounding sphere so dynamic bud->bloom morphing never frustum-culls
+  geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, petal.length * 0.5, 0), petal.length + petal.width);
+  return {
+    geometry,
+    budPositions,
+    openPositions,
+    budBaseRadius,
+    budBaseY,
+  };
+}
+
+/**
  * Builds the curved tubular botanical stem and receptacle plus flaring green calyx sepals
  * in a single merged BufferGeometry draped in dense multilingual green text.
  */
 export function buildStemAndSepalGeometry(sepals: SepalSpec[]): THREE.BufferGeometry {
-  const stemSegY = 44;
-  const stemSegR = 20;
+  const stemSegY = 28;
+  const stemSegR = 14;
   const stemVerts = (stemSegY + 1) * (stemSegR + 1);
   const stemIdx = stemSegY * stemSegR * 6;
 
-  const sepSegU = 8;
-  const sepSegV = 12;
+  const sepSegU = 6;
+  const sepSegV = 8;
   const vertsPerSepal = (sepSegU + 1) * (sepSegV + 1);
   const idxPerSepal = sepSegU * sepSegV * 6;
 
@@ -177,8 +402,8 @@ export function buildStemAndSepalGeometry(sepals: SepalSpec[]): THREE.BufferGeom
       normals[p3 + 2] = nz;
 
       // Wrap text cleanly around stem circumference reading left-to-right on front face
-      uvs[p2] = (1.0 - u) * 0.65;
-      uvs[p2 + 1] = s * 1.45;
+      uvs[p2] = (1.0 - u) * 0.48;
+      uvs[p2 + 1] = s * 0.96;
 
       kinds[p4] = 0.0;
       kinds[p4 + 1] = u;
@@ -227,13 +452,16 @@ export function buildStemAndSepalGeometry(sepals: SepalSpec[]): THREE.BufferGeom
         normals[p3 + 1] = 0;
         normals[p3 + 2] = 1;
 
-        uvs[p2] = sepal.uvOffsetU + (u - 0.5) * 0.22;
-        uvs[p2 + 1] = sepal.uvOffsetV + v * 0.32;
+        // Multiple complete readable green lines across each broad leaf & calyx sepal
+        const uvScaleX = sepal.isStemLeaf ? 0.21 : 0.17;
+        const uvScaleY = sepal.isStemLeaf ? 0.25 : 0.21;
+        uvs[p2] = sepal.uvOffsetU + (u - 0.5) * uvScaleX;
+        uvs[p2 + 1] = sepal.uvOffsetV + v * uvScaleY;
 
-        kinds[p4] = 1.0;
+        kinds[p4] = sepal.isStemLeaf ? 2.0 : 1.0;
         kinds[p4 + 1] = u;
         kinds[p4 + 2] = v;
-        kinds[p4 + 3] = 0.8 + v * 0.25;
+        kinds[p4 + 3] = sepal.isStemLeaf ? 0.95 + v * 0.12 : 0.85 + v * 0.2;
 
         sepalData[p4] = sepal.angle;
         sepalData[p4 + 1] = sepal.budTilt;
@@ -276,6 +504,102 @@ export function buildStemAndSepalGeometry(sepals: SepalSpec[]): THREE.BufferGeom
   geometry.setAttribute("aSepalSize", new THREE.BufferAttribute(sepalSize, 4));
   geometry.setIndex(new THREE.BufferAttribute(indices, 1));
   geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, -2.5, 0), 8.0);
+  return geometry;
+}
+
+/**
+ * Builds an individual curved botanical stem leaf mesh centered around its base attachment
+ * point so it can be raycasted, detached, and smoothly flutter downward when tapped.
+ */
+export function buildSingleLeafGeometry(leaf: SepalSpec): THREE.BufferGeometry {
+  const segU = 8;
+  const segV = 12;
+  const totalVerts = (segU + 1) * (segV + 1);
+  const totalIdx = segU * segV * 6;
+
+  const positions = new Float32Array(totalVerts * 3);
+  const normals = new Float32Array(totalVerts * 3);
+  const uvs = new Float32Array(totalVerts * 2);
+  const kinds = new Float32Array(totalVerts * 4);
+  const sepalData = new Float32Array(totalVerts * 4);
+  const sepalSize = new Float32Array(totalVerts * 4);
+  const indices = new Uint32Array(totalIdx);
+
+  let vOffset = 0;
+  let iOffset = 0;
+
+  for (let iv = 0; iv <= segV; iv++) {
+    const v = iv / segV;
+    for (let iu = 0; iu <= segU; iu++) {
+      const u = iu / segU;
+      const p3 = vOffset * 3;
+      const p2 = vOffset * 2;
+      const p4 = vOffset * 4;
+
+      const uC = u - 0.5;
+      const taper = Math.sin(Math.pow(v, 0.52) * Math.PI) * (0.98 - v * 0.12);
+      const x = uC * leaf.width * Math.max(0.06, taper);
+      const sLen = v * leaf.length;
+      const tilt = leaf.bloomTilt;
+      const curl = Math.pow(v, 1.7) * 0.34;
+      const sY = sLen * Math.cos(tilt + curl * 0.35);
+      const sZ = sLen * Math.sin(tilt + curl * 0.35) - Math.pow(Math.abs(uC) * 2.0, 1.7) * 0.12;
+
+      positions[p3] = x;
+      positions[p3 + 1] = sY;
+      positions[p3 + 2] = sZ;
+
+      normals[p3] = 0;
+      normals[p3 + 1] = Math.sin(tilt);
+      normals[p3 + 2] = Math.cos(tilt);
+
+      uvs[p2] = leaf.uvOffsetU + (u - 0.5) * 0.21;
+      uvs[p2 + 1] = leaf.uvOffsetV + v * 0.25;
+
+      kinds[p4] = 2.0;
+      kinds[p4 + 1] = u;
+      kinds[p4 + 2] = v;
+      kinds[p4 + 3] = 0.98 + v * 0.12;
+
+      sepalData[p4] = 0;
+      sepalData[p4 + 1] = 0;
+      sepalData[p4 + 2] = 0;
+      sepalData[p4 + 3] = leaf.phase;
+
+      sepalSize[p4] = 0;
+      sepalSize[p4 + 1] = 0;
+      sepalSize[p4 + 2] = leaf.length;
+      sepalSize[p4 + 3] = leaf.width;
+
+      vOffset++;
+    }
+  }
+
+  for (let iv = 0; iv < segV; iv++) {
+    for (let iu = 0; iu < segU; iu++) {
+      const a = iv * (segU + 1) + iu;
+      const b = a + 1;
+      const c = a + (segU + 1);
+      const d = c + 1;
+      indices[iOffset++] = a;
+      indices[iOffset++] = b;
+      indices[iOffset++] = d;
+      indices[iOffset++] = a;
+      indices[iOffset++] = d;
+      indices[iOffset++] = c;
+    }
+  }
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+  geometry.setAttribute("normal", new THREE.BufferAttribute(normals, 3));
+  geometry.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
+  geometry.setAttribute("aKind", new THREE.BufferAttribute(kinds, 4));
+  geometry.setAttribute("aSepalData", new THREE.BufferAttribute(sepalData, 4));
+  geometry.setAttribute("aSepalSize", new THREE.BufferAttribute(sepalSize, 4));
+  geometry.setIndex(new THREE.BufferAttribute(indices, 1));
+  geometry.computeBoundingSphere();
+  geometry.computeBoundingBox();
   return geometry;
 }
 

@@ -1,5 +1,10 @@
 import * as THREE from "three";
 
+/**
+ * Pure lacy rose-pink typography shader — NO opaque maroon polygon backing!
+ * Every petal is formed purely by luminous glowing serif phrases layered
+ * in 3D space over pure black, directly matching the reference video.
+ */
 export function createPetalMaterial(denseTexture: THREE.Texture): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: {
@@ -46,15 +51,12 @@ export function createPetalMaterial(denseTexture: THREE.Texture): THREE.ShaderMa
         float angle = aMeta.x;
         float t = aMeta.y;
 
-        // Staggered outer-to-inner unfurling creates authentic botanical bloom timing
         float localBloom = clamp((uBloom - (1.0 - t) * 0.20) / 0.80, 0.0, 1.0);
         float easedBloom = localBloom * localBloom * (3.0 - 2.0 * localBloom);
 
-        // Gentle organic living breath
         float breathe = sin(uTime * 0.78 + rufflePhase + t * 2.2) * 0.015 * (0.3 + easedBloom * 0.7);
 
         float uC = u - 0.5;
-        // Rounded teardrop obovate petal silhouette (no sharp clipped corners)
         float baseNarrow = 0.22 + 0.78 * pow(sin(clamp(v, 0.0, 1.0) * 1.98), 0.72);
         float crownCurve = v > 0.58
           ? sqrt(max(0.03, 1.0 - pow((v - 0.58) / 0.42, 2.0) * 0.86))
@@ -62,38 +64,33 @@ export function createPetalMaterial(denseTexture: THREE.Texture): THREE.ShaderMa
         float notch = v > 0.84
           ? 1.0 - 0.045 * exp(-pow(uC / 0.22, 2.0)) * ((v - 0.84) / 0.16)
           : 1.0;
-        float widthScale = mix(1.08, 1.14, easedBloom);
+        float widthScale = mix(1.08, 1.15, easedBloom);
         float x = uC * wid * baseNarrow * crownCurve * notch * widthScale;
 
-        // Keep petal interior smooth so every word stays crisp and readable; ruffle only the outer crest
-        float edgeMask = smoothstep(0.62, 1.0, v) * (0.2 + 0.8 * abs(uC) * 2.0);
+        // Smooth interior keeps phrases razor-readable; soft ruffle only along outer rim
+        float edgeMask = smoothstep(0.64, 1.0, v) * (0.2 + 0.8 * abs(uC) * 2.0);
         float ruffleWave = sin(u * ruffleFreq * 6.283185 + rufflePhase + uTime * 0.28) * ruffleAmp * (0.1 + easedBloom * 0.82);
         float ruffleWave2 = sin(u * (ruffleFreq * 1.75) * 6.283185 - rufflePhase) * ruffleAmp * 0.22 * easedBloom;
 
-        // Cupping curvature across petal width
         float cupStrength = cupDepth * mix(1.45, 0.72, easedBloom);
         float zCup = -pow(abs(uC) * 2.0, 1.85) * cupStrength * sin(v * 2.95);
 
-        // Two distinct botanical silhouettes:
-        // 1) BUD: graceful bulging rounded tulip-teardrop closing softly at the apex
+        // Bud: soft rounded tulip-teardrop closing cleanly at apex
         float budR = baseR + sin(pow(v, 0.62) * 3.1415926) * (0.58 + t * 0.56) * (1.0 - v * 0.14);
         float budY = baseY + v * len * (0.86 + (1.0 - t) * 0.12);
         vec2 budRZ = vec2(budR + zCup * 0.55, budY);
 
-        // 2) BLOOM: curved rose/peony petals fanning cleanly outward with soft rolled lip
+        // Bloom: lush layered rose/peony rosette fanning smoothly outward
         float tilt = bloomTilt + breathe;
         float curl = pow(v, 2.15) * tipCurl;
         float effTilt = tilt + curl * 0.85;
         float sLen = v * len;
-        float bloomY = baseY + sLen * cos(effTilt * 0.82) + sin(v * 2.8) * 0.08 * t;
+        float bloomY = baseY + sLen * cos(effTilt * 0.82) + sin(v * 2.8) * 0.08 * t + (1.0 - t) * 0.32;
         float bloomR = baseR + sLen * sin(effTilt * 0.82) + zCup + (ruffleWave + ruffleWave2) * edgeMask;
-        // Slight vertical staggering between layers creates crisp layered shadow separation
-        bloomY += (1.0 - t) * 0.32;
         vec2 bloomRZ = vec2(bloomR, bloomY);
 
         vec2 rz = mix(budRZ, bloomRZ, easedBloom);
 
-        // Small organic sideways twist
         float tw = twist * v * (0.25 + easedBloom * 0.75);
         float ct = cos(tw);
         float st = sin(tw);
@@ -108,7 +105,6 @@ export function createPetalMaterial(denseTexture: THREE.Texture): THREE.ShaderMa
         p.y = rz.y;
         p.z = -sa * tx + ca * radial;
 
-        // Subtle wind sway near upper petals
         p.x += sin(uTime * 0.5) * 0.03 * max(0.0, p.y + 0.5);
         return p;
       }
@@ -154,77 +150,74 @@ export function createPetalMaterial(denseTexture: THREE.Texture): THREE.ShaderMa
         float v = vLocalUV.y;
         float uDist = abs(u - 0.5) * 2.0;
 
-        // Soft scalloped organic edge silhouette
-        float crown = smoothstep(1.0, 0.90, v);
-        float sides = smoothstep(1.0, 0.88, uDist);
-        float base = smoothstep(0.0, 0.07, v);
+        float crown = smoothstep(1.0, 0.88, v);
+        float sides = smoothstep(1.0, 0.86, uDist);
+        float base = smoothstep(0.0, 0.06, v);
         float petalMask = crown * sides * base;
-        if (petalMask < 0.08) discard;
 
-        // Flip horizontal UV on the inside/back face so every phrase reads
-        // naturally left-to-right from BOTH outside and inside the bloom!
+        // Flip horizontal UV on back/inner faces so phrases read left-to-right from EVERY angle
         vec2 sampleUv = vUv;
         if (!gl_FrontFacing) {
           sampleUv.x = 1.0 - sampleUv.x;
         }
 
-        // High-res multilingual serif text texture
-        float textMask = texture2D(uMap, sampleUv).a;
+        // Crisp serif letters with subtle velvet-dark shadow behind each petal so
+        // overlapping back petals never mash through front words like static!
+        float rawText = texture2D(uMap, sampleUv).a;
         float camDist = length(cameraPosition - vWorldPos);
+        float macroBoost = smoothstep(6.0, 2.0, camDist);
 
-        // Two-sided normal oriented toward camera
+        float edgeLow = mix(0.20, 0.24, macroBoost);
+        float edgeHigh = mix(0.50, 0.44, macroBoost);
+        float letterAlpha = smoothstep(edgeLow, edgeHigh, rawText);
+
         vec3 viewDir = normalize(cameraPosition - vWorldPos);
         vec3 N = normalize(vNormalW);
         if (!gl_FrontFacing) N = -N;
 
-        float wrapDiff = clamp((dot(N, uKeyDir) + 0.58) / 1.58, 0.0, 1.0);
-        float rim = pow(1.0 - max(0.0, dot(N, viewDir)), 2.0);
-        float backRim = max(0.0, dot(N, uRimDir)) * 0.42;
+        float wrapDiff = clamp((dot(N, uKeyDir) + 0.6) / 1.6, 0.0, 1.0);
+        float rim = pow(1.0 - max(0.0, dot(N, viewDir)), 1.9);
+        float backRim = max(0.0, dot(N, uRimDir)) * 0.40;
 
-        // Luminous velvety rose-pink linear palette calibrated for ACES + sRGB:
-        // deep ruby-wine valleys -> dusty rose midtones -> soft luminous blush rims
-        vec3 velvetShadow = vec3(0.16, 0.032, 0.075);
-        vec3 deepWine = vec3(0.54, 0.12, 0.25);
-        vec3 richRose = vec3(0.95, 0.34, 0.52);
-        vec3 softPink = vec3(1.18, 0.64, 0.78);
-        vec3 blushEdge = vec3(1.38, 1.02, 1.14);
+        // Luminous rose-pink gradient matching the reference video
+        vec3 deepRose = vec3(0.68, 0.22, 0.36);
+        vec3 midPink = vec3(0.98, 0.46, 0.64);
+        vec3 softBlush = vec3(1.16, 0.78, 0.90);
+        vec3 crispCrest = vec3(1.32, 1.06, 1.14);
 
-        float grad = clamp(v * 0.85 + vLayerT * 0.20, 0.0, 1.0);
-        vec3 inkCol = mix(deepWine, richRose, smoothstep(0.0, 0.40, grad));
-        inkCol = mix(inkCol, softPink, smoothstep(0.36, 0.76, grad));
-        inkCol = mix(inkCol, blushEdge, smoothstep(0.72, 0.98, v));
+        float grad = clamp(v * 0.86 + vLayerT * 0.18, 0.0, 1.0);
+        vec3 textCol = mix(deepRose, midPink, smoothstep(0.0, 0.42, grad));
+        textCol = mix(textCol, softBlush, smoothstep(0.36, 0.78, grad));
+        textCol = mix(textCol, crispCrest, smoothstep(0.74, 0.98, v));
 
-        // Crisp bright rim outline on every single petal so layered whorls pop vividly
-        float edgeHighlight = smoothstep(0.80, 0.98, v) * 0.78 + smoothstep(0.78, 0.98, uDist) * 0.22 * v;
-        float ao = mix(0.42, 1.0, smoothstep(0.02, 0.64, v)) * mix(0.66, 1.0, vLayerT * 0.62 + 0.38);
-        float shadeFactor = (0.58 + wrapDiff * 0.48) * ao * vShade;
+        float ao = mix(0.54, 1.0, smoothstep(0.04, 0.68, v)) * mix(0.72, 1.0, vLayerT * 0.50 + 0.50);
+        float lightMix = 0.74 + wrapDiff * 0.34;
+        textCol = textCol * ao * lightMix * vShade;
+        textCol += crispCrest * (rim * 0.22 + backRim * 0.14) * (0.35 + v * 0.65);
 
-        // Dark velvety rose substrate between crisp glowing serif phrases
-        vec3 substrateCol = velvetShadow * (0.62 + v * 0.95) * (0.55 + wrapDiff * 0.5);
-        vec3 litInk = inkCol * shadeFactor + blushEdge * (edgeHighlight * 0.34 + rim * 0.22 + backRim * 0.16);
+        // Soft glowing dusty-rose velvet backing cleanly separates layers, hides stem bleed,
+        // and keeps the entire rose luminous pink just like the reference video!
+        float bgStrength = mix(0.90, 0.72, smoothstep(0.25, 0.90, v)) * smoothstep(0.0, 0.14, v) * smoothstep(1.0, 0.78, uDist);
+        vec3 bgCol = mix(vec3(0.22, 0.055, 0.115), vec3(0.46, 0.14, 0.26), v) * (0.68 + wrapDiff * 0.34);
 
-        // Extra sharp letter contrast up close during Macro dive
-        float macroBoost = smoothstep(5.5, 1.8, camDist);
-        float sharpText = smoothstep(mix(0.10, 0.22, macroBoost), mix(0.58, 0.46, macroBoost), textMask);
-
-        vec3 finalCol = mix(substrateCol, litInk, sharpText);
-        // Luminous delicate lace sheen along petal crest
-        finalCol += blushEdge * smoothstep(0.86, 0.99, v) * (0.14 + sharpText * 0.20);
-
-        float edgeLaceAlpha = mix(0.96, mix(0.24, 1.0, sharpText), max(macroBoost * 0.45, smoothstep(0.78, 1.0, v) * 0.55));
-        float outAlpha = petalMask * edgeLaceAlpha * uAlpha;
-
+        float outAlpha = max(letterAlpha, bgStrength) * petalMask * uAlpha;
         if (outAlpha < 0.04) discard;
-        gl_FragColor = vec4(finalCol, outAlpha);
+
+        vec3 finalCol = mix(bgCol, textCol, letterAlpha);
+        gl_FragColor = vec4(finalCol, clamp(outAlpha, 0.0, 1.0));
       }
     `,
     side: THREE.DoubleSide,
-    transparent: false,
+    transparent: true,
     depthWrite: true,
     depthTest: true,
   });
 }
 
+/**
+ * Pure glowing sage-emerald typography shader for the stem, flared calyx sepals,
+ * and prominent curved stem leaves — NO opaque dark polygon backing, crisp readable text!
+ */
 export function createStemMaterial(denseTexture: THREE.Texture): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: {
@@ -235,7 +228,7 @@ export function createStemMaterial(denseTexture: THREE.Texture): THREE.ShaderMat
       uKeyDir: { value: new THREE.Vector3(0.42, 0.85, 0.48).normalize() },
     },
     vertexShader: /* glsl */ `
-      attribute vec4 aKind;      // kind (0=stem,1=sepal), u, v, shade
+      attribute vec4 aKind;      // kind (0=stem,1=sepal,2=stemLeaf), u, v, shade
       attribute vec4 aSepalData; // angle, budTilt, bloomTilt, phase
       attribute vec4 aSepalSize; // baseRadius, baseY, length, width
 
@@ -274,14 +267,18 @@ export function createStemMaterial(denseTexture: THREE.Texture): THREE.ShaderMat
 
           float easedBloom = uBloom * uBloom * (3.0 - 2.0 * uBloom);
           float tilt = mix(budTilt, bloomTilt, easedBloom) + sin(uTime * 0.65 + phase) * 0.02;
-          float curl = pow(v, 1.8) * (0.28 + easedBloom * 0.52);
+          float isLeaf = step(1.5, kind);
+          float curl = pow(v, 1.7) * mix(0.26 + easedBloom * 0.48, 0.34, isLeaf);
 
           float uC = u - 0.5;
-          float taper = sin(pow(v, 0.55) * 3.1415926) * (1.0 - v * 0.35);
-          float x = uC * wid * max(0.05, taper);
+          // Broad graceful teardrop leaf silhouette for stem leaves; pointed tapered sepal under bloom
+          float taper = isLeaf > 0.5
+            ? sin(pow(v, 0.52) * 3.1415926) * (0.98 - v * 0.12)
+            : sin(pow(v, 0.55) * 3.1415926) * (1.0 - v * 0.25);
+          float x = uC * wid * max(0.06, taper);
           float sLen = v * len;
           float sY = sLen * cos(tilt + curl * 0.35);
-          float sZ = sLen * sin(tilt + curl * 0.35) - pow(abs(uC) * 2.0, 1.8) * 0.07;
+          float sZ = sLen * sin(tilt + curl * 0.35) - pow(abs(uC) * 2.0, 1.7) * mix(0.08, 0.12, isLeaf);
 
           float ca = cos(angle);
           float sa = sin(angle);
@@ -317,38 +314,247 @@ export function createStemMaterial(denseTexture: THREE.Texture): THREE.ShaderMat
         if (vKind > 0.5 && !gl_FrontFacing) {
           sampleUv.x = 1.0 - sampleUv.x;
         }
-        float textMask = texture2D(uMap, sampleUv).a;
-        float sharpText = smoothstep(0.16, 0.65, textMask);
+        float rawText = texture2D(uMap, sampleUv).a;
+        float letterAlpha = smoothstep(0.18, 0.46, rawText);
 
+        float shapeMask = 1.0;
         if (vKind > 0.5) {
           float uDist = abs(vLocalUV.x - 0.5) * 2.0;
-          float mask = smoothstep(1.0, 0.85, uDist) * smoothstep(1.0, 0.82, vLocalUV.y);
-          if (mask < 0.08) discard;
+          shapeMask = smoothstep(1.0, 0.78, uDist) * smoothstep(1.0, 0.78, vLocalUV.y);
+        } else {
+          // Gently fade bottom of stem into black void cleanly above the title
+          shapeMask = smoothstep(0.06, 0.34, vLocalUV.y);
         }
+
+        // Vibrant botanical emerald backing makes stem & broad leaves pop unmistakably clearly
+        float bgStrength = 0.76 * shapeMask;
+        float outAlpha = max(letterAlpha * shapeMask, bgStrength) * uAlpha;
+        if (outAlpha < 0.04) discard;
 
         vec3 viewDir = normalize(cameraPosition - vWorldPos);
         vec3 N = normalize(vNormalW);
         if (!gl_FrontFacing) N = -N;
 
-        float wrapDiff = clamp((dot(N, uKeyDir) + 0.58) / 1.58, 0.0, 1.0);
-        float rim = pow(1.0 - max(0.0, dot(N, viewDir)), 2.0);
+        float wrapDiff = clamp((dot(N, uKeyDir) + 0.62) / 1.62, 0.0, 1.0);
+        float rim = pow(1.0 - max(0.0, dot(N, viewDir)), 1.9);
 
-        // Smooth dark forest substrate with crisp luminous sage-olive serif typography
-        vec3 substrate = vec3(0.055, 0.105, 0.068) * (0.72 + wrapDiff * 0.38);
-        vec3 deepMoss = vec3(0.24, 0.44, 0.28);
-        vec3 midSage = vec3(0.52, 0.78, 0.54);
-        vec3 highlight = vec3(0.84, 1.06, 0.82);
+        // Bright crisp sage-mint lettering over glowing emerald leaf silhouette
+        vec3 deepMoss = vec3(0.50, 0.92, 0.56);
+        vec3 midSage = vec3(0.84, 1.24, 0.88);
+        vec3 brightTip = vec3(1.10, 1.38, 1.12);
 
-        vec3 ink = mix(deepMoss, midSage, wrapDiff * 0.82 + vLocalUV.y * 0.18);
-        ink = mix(ink, highlight, rim * 0.55);
-        ink *= vShade;
+        float isLeaf = step(1.5, vKind);
+        vec3 textCol = mix(deepMoss, midSage, wrapDiff * 0.72 + vLocalUV.y * 0.28 + isLeaf * 0.18);
+        textCol = mix(textCol, brightTip, rim * 0.42 + smoothstep(0.72, 1.0, vLocalUV.y) * 0.24);
+        textCol *= vShade;
 
-        vec3 finalCol = mix(substrate, ink, sharpText);
-        gl_FragColor = vec4(finalCol, uAlpha);
+        vec3 bgCol = mix(vec3(0.08, 0.24, 0.11), vec3(0.16, 0.40, 0.20), vLocalUV.y) * (0.72 + 0.28 * wrapDiff);
+        vec3 finalCol = mix(bgCol, textCol, letterAlpha);
+
+        gl_FragColor = vec4(finalCol, clamp(outAlpha, 0.0, 1.0));
       }
     `,
     side: THREE.DoubleSide,
-    transparent: false,
+    transparent: true,
+    depthWrite: true,
+    depthTest: true,
+  });
+}
+
+/**
+ * Standalone interactive leaf material for the 3 tappable stem leaves.
+ * Uses the mesh's own transform so detaching, fluttering, and raycasting align 1:1.
+ */
+export function createLeafMaterial(denseTexture: THREE.Texture): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uMap: { value: denseTexture },
+      uAlpha: { value: 1.0 },
+      uHover: { value: 0.0 },
+      uKeyDir: { value: new THREE.Vector3(0.42, 0.85, 0.48).normalize() },
+    },
+    vertexShader: /* glsl */ `
+      attribute vec4 aKind; // kind=2, u, v, shade
+
+      varying vec2 vUv;
+      varying vec2 vLocalUV;
+      varying vec3 vNormalW;
+      varying vec3 vWorldPos;
+      varying float vShade;
+
+      void main() {
+        vUv = uv;
+        vLocalUV = vec2(aKind.y, aKind.z);
+        vShade = aKind.w;
+        vec4 worldPos = modelMatrix * vec4(position, 1.0);
+        vWorldPos = worldPos.xyz;
+        vNormalW = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * worldPos;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D uMap;
+      uniform float uAlpha;
+      uniform float uHover;
+      uniform vec3 uKeyDir;
+
+      varying vec2 vUv;
+      varying vec2 vLocalUV;
+      varying vec3 vNormalW;
+      varying vec3 vWorldPos;
+      varying float vShade;
+
+      void main() {
+        vec2 sampleUv = vUv;
+        if (!gl_FrontFacing) {
+          sampleUv.x = 1.0 - sampleUv.x;
+        }
+        float rawText = texture2D(uMap, sampleUv).a;
+        float letterAlpha = smoothstep(0.18, 0.46, rawText);
+
+        float uDist = abs(vLocalUV.x - 0.5) * 2.0;
+        float shapeMask = smoothstep(1.0, 0.78, uDist) * smoothstep(1.0, 0.78, vLocalUV.y);
+
+        float bgStrength = 0.80 * shapeMask;
+        float outAlpha = max(letterAlpha * shapeMask, bgStrength) * uAlpha;
+        if (outAlpha < 0.04) discard;
+
+        vec3 viewDir = normalize(cameraPosition - vWorldPos);
+        vec3 N = normalize(vNormalW);
+        if (!gl_FrontFacing) N = -N;
+
+        float wrapDiff = clamp((dot(N, uKeyDir) + 0.62) / 1.62, 0.0, 1.0);
+        float rim = pow(1.0 - max(0.0, dot(N, viewDir)), 1.9);
+
+        vec3 deepMoss = vec3(0.52, 0.94, 0.58);
+        vec3 midSage = vec3(0.86, 1.26, 0.90);
+        vec3 brightTip = vec3(1.12, 1.40, 1.14);
+
+        vec3 textCol = mix(deepMoss, midSage, wrapDiff * 0.72 + vLocalUV.y * 0.28 + 0.14);
+        textCol = mix(textCol, brightTip, rim * 0.42 + smoothstep(0.72, 1.0, vLocalUV.y) * 0.24 + uHover * 0.28);
+        textCol *= vShade;
+
+        vec3 bgCol = mix(vec3(0.09, 0.26, 0.12), vec3(0.18, 0.44, 0.22), vLocalUV.y) * (0.74 + 0.26 * wrapDiff + uHover * 0.22);
+        vec3 finalCol = mix(bgCol, textCol, letterAlpha);
+
+        gl_FragColor = vec4(finalCol, clamp(outAlpha, 0.0, 1.0));
+      }
+    `,
+    side: THREE.DoubleSide,
+    transparent: true,
+    depthWrite: true,
+    depthTest: true,
+  });
+}
+
+/**
+ * Standalone interactive rose petal material matching the exact luminous dusty-rose
+ * velvet & crisp readable typography so any plucked petal looks identical in 3D space.
+ */
+export function createInteractivePetalMaterial(
+  denseTexture: THREE.Texture,
+  layerT: number,
+  shade: number
+): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uMap: { value: denseTexture },
+      uAlpha: { value: 1.0 },
+      uHover: { value: 0.0 },
+      uLayerT: { value: layerT },
+      uShade: { value: shade },
+      uKeyDir: { value: new THREE.Vector3(0.42, 0.85, 0.48).normalize() },
+      uRimDir: { value: new THREE.Vector3(-0.5, 0.55, -0.7).normalize() },
+    },
+    vertexShader: /* glsl */ `
+      attribute vec2 aLocalUV;
+
+      varying vec2 vUv;
+      varying vec2 vLocalUV;
+      varying vec3 vNormalW;
+      varying vec3 vWorldPos;
+
+      void main() {
+        vUv = uv;
+        vLocalUV = aLocalUV;
+        vec4 worldPos = modelMatrix * vec4(position, 1.0);
+        vWorldPos = worldPos.xyz;
+        vNormalW = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * worldPos;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D uMap;
+      uniform float uAlpha;
+      uniform float uHover;
+      uniform float uLayerT;
+      uniform float uShade;
+      uniform vec3 uKeyDir;
+      uniform vec3 uRimDir;
+
+      varying vec2 vUv;
+      varying vec2 vLocalUV;
+      varying vec3 vNormalW;
+      varying vec3 vWorldPos;
+
+      void main() {
+        float u = vLocalUV.x;
+        float v = vLocalUV.y;
+        float uDist = abs(u - 0.5) * 2.0;
+
+        float crown = smoothstep(1.0, 0.88, v);
+        float sides = smoothstep(1.0, 0.86, uDist);
+        float base = smoothstep(0.0, 0.06, v);
+        float petalMask = crown * sides * base;
+
+        vec2 sampleUv = vUv;
+        if (!gl_FrontFacing) {
+          sampleUv.x = 1.0 - sampleUv.x;
+        }
+
+        float rawText = texture2D(uMap, sampleUv).a;
+        float camDist = length(cameraPosition - vWorldPos);
+        float macroBoost = smoothstep(6.0, 2.0, camDist);
+
+        float edgeLow = mix(0.20, 0.24, macroBoost);
+        float edgeHigh = mix(0.50, 0.44, macroBoost);
+        float letterAlpha = smoothstep(edgeLow, edgeHigh, rawText);
+
+        vec3 viewDir = normalize(cameraPosition - vWorldPos);
+        vec3 N = normalize(vNormalW);
+        if (!gl_FrontFacing) N = -N;
+
+        float wrapDiff = clamp((dot(N, uKeyDir) + 0.6) / 1.6, 0.0, 1.0);
+        float rim = pow(1.0 - max(0.0, dot(N, viewDir)), 1.9);
+        float backRim = max(0.0, dot(N, uRimDir)) * 0.40;
+
+        vec3 deepRose = vec3(0.68, 0.22, 0.36);
+        vec3 midPink = vec3(0.98, 0.46, 0.64);
+        vec3 softBlush = vec3(1.16, 0.78, 0.90);
+        vec3 crispCrest = vec3(1.32, 1.06, 1.14);
+
+        float grad = clamp(v * 0.86 + uLayerT * 0.18, 0.0, 1.0);
+        vec3 textCol = mix(deepRose, midPink, smoothstep(0.0, 0.42, grad));
+        textCol = mix(textCol, softBlush, smoothstep(0.36, 0.78, grad));
+        textCol = mix(textCol, crispCrest, smoothstep(0.74, 0.98, v));
+
+        float ao = mix(0.54, 1.0, smoothstep(0.04, 0.68, v)) * mix(0.72, 1.0, uLayerT * 0.50 + 0.50);
+        float lightMix = 0.74 + wrapDiff * 0.34 + uHover * 0.22;
+        textCol = textCol * ao * lightMix * uShade;
+        textCol += crispCrest * (rim * 0.22 + backRim * 0.14 + uHover * 0.16) * (0.35 + v * 0.65);
+
+        float bgStrength = mix(0.90, 0.76, smoothstep(0.25, 0.90, v)) * smoothstep(0.0, 0.14, v) * smoothstep(1.0, 0.78, uDist);
+        vec3 bgCol = mix(vec3(0.22, 0.055, 0.115), vec3(0.46, 0.14, 0.26), v) * (0.68 + wrapDiff * 0.34 + uHover * 0.22);
+
+        float outAlpha = max(letterAlpha, bgStrength) * petalMask * uAlpha;
+        if (outAlpha < 0.04) discard;
+
+        vec3 finalCol = mix(bgCol, textCol, letterAlpha);
+        gl_FragColor = vec4(finalCol, clamp(outAlpha, 0.0, 1.0));
+      }
+    `,
+    side: THREE.DoubleSide,
+    transparent: true,
     depthWrite: true,
     depthTest: true,
   });
@@ -417,12 +623,11 @@ export function createScatterCloudMaterial(phraseTexture: THREE.Texture): THREE.
           );
           basePos = mix(startRot, aTarget, easedP);
           float appear = smoothstep(0.0, 0.16, uConverge + 0.14 - delay * 0.4);
-          alpha = appear * uCloudAlpha * brightness * 0.72;
+          alpha = appear * uCloudAlpha * brightness * 0.78;
         }
 
         vAlpha = alpha;
 
-        // Delicate small floating word billboards with abundant black void breathing room
         vec4 mvCenter = modelViewMatrix * vec4(basePos, 1.0);
         float w = size * 1.24;
         float h = size * 0.36;
@@ -444,8 +649,8 @@ export function createScatterCloudMaterial(phraseTexture: THREE.Texture): THREE.
         float a = tex.a * vAlpha;
         if (a < 0.02) discard;
 
-        vec3 flowerCol = mix(vec3(0.88, 0.52, 0.65), vec3(1.0, 0.90, 0.94), vBrightness);
-        vec3 stemCol = mix(vec3(0.36, 0.60, 0.42), vec3(0.66, 0.84, 0.68), vBrightness);
+        vec3 flowerCol = mix(vec3(0.92, 0.56, 0.68), vec3(1.0, 0.92, 0.96), vBrightness);
+        vec3 stemCol = mix(vec3(0.45, 0.78, 0.50), vec3(0.76, 0.98, 0.78), vBrightness);
         vec3 col = mix(flowerCol, stemCol, vIsStem);
 
         gl_FragColor = vec4(col, a);

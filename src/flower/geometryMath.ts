@@ -1,45 +1,30 @@
 export interface PetalSpec {
   index: number;
-  /** Normalized depth from innermost center (0) to outermost guard petal (1) */
   t: number;
-  /** Azimuthal angle around flower stem (radians) */
   angle: number;
-  /** Radial base offset from stem axis */
   baseRadius: number;
-  /** Height offset above the calyx top */
   baseY: number;
-  /** Petal length along its spine */
   length: number;
-  /** Petal maximum width */
   width: number;
-  /** Closed bud tilt angle from +Y axis (radians) */
   budTilt: number;
-  /** Full bloom tilt angle from +Y axis (radians) */
   bloomTilt: number;
-  /** Transverse cupping curvature */
   cupDepth: number;
-  /** Ruffle wave amplitude at tip */
   ruffleAmp: number;
-  /** Ruffle spatial frequency */
   ruffleFreq: number;
-  /** Ruffle phase offset */
   rufflePhase: number;
-  /** Sideways twist angle (subtle natural imperfection) */
   twist: number;
-  /** Outward tip curl strength in full bloom */
   tipCurl: number;
-  /** UV offset into the multilingual text atlas */
   uvOffsetU: number;
   uvOffsetV: number;
-  /** UV repeat scale so text density stays uniform across petal sizes */
   uvScaleU: number;
   uvScaleV: number;
-  /** Shade multiplier (inner petals richer & slightly deeper) */
   shade: number;
 }
 
 export interface SepalSpec {
   index: number;
+  /** 0 = flared calyx sepal under bloom, 1 = broad readable botanical stem leaf */
+  isStemLeaf: boolean;
   angle: number;
   baseRadius: number;
   baseY: number;
@@ -69,9 +54,8 @@ export interface ScatterParticleSpec {
   isAmbientWhisper: boolean;
 }
 
-export const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5)); // ~137.507764°
+export const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
 
-/** Deterministic Mulberry32 PRNG */
 export function createSeededRandom(seed: number): () => number {
   let state = seed >>> 0;
   return () => {
@@ -83,48 +67,41 @@ export function createSeededRandom(seed: number): () => number {
 }
 
 /**
- * Generates clean, well-separated botanical rose/peony whorls that morph smoothly
- * from a rounded teardrop tulip bud into a lush layered rosette with distinct
- * overlapping scalloped petals.
+ * Generates lush golden-angle phyllotaxis petals sculpted entirely from
+ * delicate translucent rose typography.
  */
-export function generatePetalLayout(count = 72, seed = 1170214): PetalSpec[] {
+export function generatePetalLayout(count = 38, seed = 1170214): PetalSpec[] {
   const rand = createSeededRandom(seed);
   const petals: PetalSpec[] = [];
 
   for (let i = 0; i < count; i++) {
-    const t = count > 1 ? i / (count - 1) : 0; // 0 = inner core, 1 = outer guard
+    const t = count > 1 ? i / (count - 1) : 0;
     const angle = i * GOLDEN_ANGLE + (rand() - 0.5) * 0.08;
 
-    // Deliberate radial stepping closes the center core richly and prevents layer z-fighting
-    const baseRadius = 0.015 + Math.pow(t, 1.24) * 0.56;
-    const baseY = 0.28 - Math.pow(t, 1.0) * 0.28;
+    const baseRadius = 0.02 + Math.pow(t, 1.15) * 0.52;
+    const baseY = 0.06 - Math.pow(t, 1.0) * 0.42;
 
-    // Generous rounded garden-rose / peony petal proportions
-    const length = 1.68 + Math.pow(t, 0.72) * 1.42 + (rand() - 0.5) * 0.14;
-    const width = 0.98 + Math.pow(t, 0.74) * 1.42 + (rand() - 0.5) * 0.14;
+    const length = 1.72 + Math.pow(t, 0.72) * 1.48 + (rand() - 0.5) * 0.12;
+    const width = 1.12 + Math.pow(t, 0.74) * 1.48 + (rand() - 0.5) * 0.12;
 
-    // Bud silhouette: gracefully curved upright teardrop tulip/rosebud
-    const budTilt = 0.06 + Math.pow(t, 1.35) * 0.38 + (rand() - 0.5) * 0.025;
+    // Upright reference tilt in bud so the sculpted teardrop curve wraps cleanly inward
+    const budTilt = 0.0 + Math.pow(t, 1.4) * 0.05;
+    const bloomTilt = 0.22 + Math.pow(t, 0.85) * 1.46 + (rand() - 0.5) * 0.05;
 
-    // Full bloom silhouette: tight upright core, sweeping cupped mid-layers,
-    // softly reflexed broad outer guard petals
-    const bloomTilt = 0.22 + Math.pow(t, 0.86) * 1.46 + (rand() - 0.5) * 0.06;
-
-    const cupDepth = 0.28 + (1 - t * 0.35) * 0.24;
-    const ruffleAmp = 0.032 + t * 0.10 + rand() * 0.025;
-    const ruffleFreq = 2.0 + Math.floor(rand() * 3) + t * 1.5;
+    const cupDepth = 0.24 + (1 - t * 0.35) * 0.18;
+    const ruffleAmp = 0.022 + t * 0.065 + rand() * 0.015;
+    const ruffleFreq = 2.0 + Math.floor(rand() * 2) + t * 1.2;
     const rufflePhase = rand() * Math.PI * 2;
-    const twist = (rand() - 0.5) * 0.11;
-    const tipCurl = 0.12 + t * 0.42 + rand() * 0.1;
+    const twist = (rand() - 0.5) * 0.06;
+    const tipCurl = 0.10 + t * 0.36 + rand() * 0.08;
 
-    // Slightly larger, ultra-legible serif text scale across every petal
-    const uvScaleU = width * 0.175;
-    const uvScaleV = length * 0.175;
-    const uvOffsetU = rand() * 0.8;
-    const uvOffsetV = rand() * 0.8;
+    // Balanced UV mapping so multiple FULL readable "I love you" phrases fit cleanly per petal
+    const uvScaleU = width * 0.135;
+    const uvScaleV = length * 0.135;
+    const uvOffsetU = rand() * 0.80;
+    const uvOffsetV = rand() * 0.80;
 
-    // Progressive depth richness: inner core darker crimson, outer whorls luminous blush
-    const shade = 0.66 + t * 0.34 + (rand() - 0.5) * 0.06;
+    const shade = 0.80 + t * 0.24 + (rand() - 0.5) * 0.04;
 
     petals.push({
       index: i,
@@ -146,7 +123,7 @@ export function generatePetalLayout(count = 72, seed = 1170214): PetalSpec[] {
       uvOffsetV,
       uvScaleU,
       uvScaleV,
-      shade: Math.max(0.48, Math.min(1.06, shade)),
+      shade: Math.max(0.68, Math.min(1.08, shade)),
     });
   }
 
@@ -154,54 +131,74 @@ export function generatePetalLayout(count = 72, seed = 1170214): PetalSpec[] {
 }
 
 /**
- * Generates sculpted pointed botanical sepals cradling the base of the bloom.
+ * Generates BOTH the flared botanical calyx sepals right under the flower head
+ * AND 3 graceful, broad stem leaves where the green "I love you" phrases are
+ * clearly visible and easy to read!
  */
 export function generateSepalLayout(count = 8, seed = 4207): SepalSpec[] {
   const rand = createSeededRandom(seed);
   const sepals: SepalSpec[] = [];
 
+  // Flared calyx sepals cradling the underside of the plump rosebud & open bloom
   for (let i = 0; i < count; i++) {
     const angle = (i / count) * Math.PI * 2 + (rand() - 0.5) * 0.12;
     sepals.push({
       index: i,
+      isStemLeaf: false,
       angle,
-      baseRadius: 0.20 + (rand() - 0.5) * 0.025,
-      baseY: -0.14,
-      length: 1.08 + rand() * 0.22,
-      width: 0.44 + rand() * 0.10,
-      budTilt: 0.36 + (rand() - 0.5) * 0.05,
-      bloomTilt: 1.62 + (rand() - 0.5) * 0.14,
+      baseRadius: 0.32 + (rand() - 0.5) * 0.02,
+      baseY: -0.44,
+      length: 1.44 + rand() * 0.26,
+      width: 0.72 + rand() * 0.14,
+      budTilt: 0.58 + (rand() - 0.5) * 0.06,
+      bloomTilt: 1.56 + (rand() - 0.5) * 0.12,
       uvOffsetU: rand() * 0.72,
       uvOffsetV: rand() * 0.72,
       phase: rand() * Math.PI * 2,
     });
   }
 
+  // Prominent graceful botanical stem leaves angled outward so green text reads crisply
+  const leafConfigs = [
+    { s: 0.26, angle: 0.92, length: 2.35, width: 1.52, tilt: 1.24 },
+    { s: 0.44, angle: 4.02, length: 2.50, width: 1.60, tilt: 1.18 },
+    { s: 0.62, angle: 2.22, length: 1.98, width: 1.28, tilt: 1.28 },
+  ];
+
+  leafConfigs.forEach((cfg, idx) => {
+    const c = sampleStemCenter(cfg.s);
+    sepals.push({
+      index: count + idx,
+      isStemLeaf: true,
+      angle: cfg.angle,
+      baseRadius: sampleStemRadius(cfg.s) * 0.85,
+      baseY: c.y,
+      length: cfg.length,
+      width: cfg.width,
+      budTilt: cfg.tilt - 0.12,
+      bloomTilt: cfg.tilt,
+      uvOffsetU: idx * 0.27,
+      uvOffsetV: idx * 0.31,
+      phase: idx * 1.9,
+    });
+  });
+
   return sepals;
 }
 
-/**
- * Evaluates a slender graceful curved stem centerline from calyx bottom (s=0) to stem foot (s=1).
- */
 export function sampleStemCenter(s: number): { x: number; y: number; z: number } {
-  const y = -0.16 - s * 5.1;
-  const x = Math.sin(s * Math.PI * 0.78) * 0.12 + s * s * 0.16;
+  const y = -0.52 - s * 4.15;
+  const x = Math.sin(s * Math.PI * 0.78) * 0.12 + s * s * 0.14;
   const z = Math.sin(s * Math.PI * 1.1) * -0.09;
   return { x, y, z };
 }
 
-/**
- * Slender delicate stem radius tapering softly below the receptacle cup.
- */
 export function sampleStemRadius(s: number): number {
-  const receptacleFlare = Math.exp(-Math.pow(s / 0.085, 2)) * 0.19;
-  const taper = 0.125 - s * 0.04;
-  return Math.max(0.068, taper + receptacleFlare);
+  const receptacleFlare = Math.exp(-Math.pow(s / 0.09, 2)) * 0.22;
+  const taper = 0.165 - s * 0.045;
+  return Math.max(0.088, taper + receptacleFlare);
 }
 
-/**
- * Petal width envelope across normalized length v in [0, 1].
- */
 export function petalWidthEnvelope(uCentered: number, v: number): number {
   const baseNarrow = 0.22 + 0.78 * Math.pow(Math.sin(Math.min(1, v) * Math.PI * 0.62), 0.72);
   const crownCurve =
@@ -212,12 +209,8 @@ export function petalWidthEnvelope(uCentered: number, v: number): number {
   return baseNarrow * crownCurve * notch;
 }
 
-/**
- * Generates delicate drifting multilingual phrase particles arranged in a wide
- * galactic disk that swirls inward into the tulip bud (matching frames 00:00–00:03).
- */
 export function generateScatterParticles(
-  count = 540,
+  count = 560,
   phraseCount = 117,
   seed = 900117
 ): ScatterParticleSpec[] {
@@ -225,7 +218,7 @@ export function generateScatterParticles(
   const particles: ScatterParticleSpec[] = [];
 
   for (let i = 0; i < count; i++) {
-    const isStem = i >= count * 0.84;
+    const isStem = i >= count * 0.82;
     const phraseIndex = Math.floor(rand() * phraseCount);
 
     if (isStem) {
@@ -246,18 +239,16 @@ export function generateScatterParticles(
         targetZ: c.z + Math.sin(theta) * r,
         delay: 0.05 + rand() * 0.34,
         phraseIndex,
-        size: 0.22 + rand() * 0.18,
+        size: 0.24 + rand() * 0.18,
         swirl: (rand() - 0.5) * 2.2,
-        brightness: 0.45 + rand() * 0.55,
+        brightness: 0.55 + rand() * 0.45,
         isAmbientWhisper: false,
       });
     } else {
-      // Wide graceful horizontal galaxy cloud (lots of black negative space around it!)
       const theta = rand() * Math.PI * 2;
       const dist = 1.1 + Math.pow(rand(), 0.72) * 6.8;
       const startY = 1.4 + (rand() - 0.5) * 2.1 * (0.45 + 0.55 * (1 - dist / 8.0));
 
-      // Target: rounded teardrop tulip bud envelope
       const budV = rand();
       const budTheta = rand() * Math.PI * 2;
       const budProfile = Math.sin(Math.pow(budV, 0.65) * Math.PI * 0.96);
@@ -277,9 +268,9 @@ export function generateScatterParticles(
         targetZ: Math.sin(budTheta) * budR,
         delay: rand() * 0.42,
         phraseIndex,
-        size: isAmbientWhisper ? 0.28 + rand() * 0.22 : 0.22 + rand() * 0.26,
+        size: isAmbientWhisper ? 0.28 + rand() * 0.22 : 0.24 + rand() * 0.26,
         swirl: (rand() > 0.5 ? 1 : -1) * (1.1 + rand() * 1.9),
-        brightness: 0.42 + rand() * 0.58,
+        brightness: 0.48 + rand() * 0.52,
         isAmbientWhisper,
       });
     }

@@ -75,10 +75,11 @@ test("stem and sepal geometry stay finite and tapered", () => {
   assert.ok(top.y > bottom.y);
   assert.ok(sampleStemRadius(0) > sampleStemRadius(1));
 
-  const sepals = generateSepalLayout(10);
-  assert.equal(sepals.length, 10);
+  const sepals = generateSepalLayout(8);
+  assert.equal(sepals.length, 11);
+  assert.equal(sepals.filter((s) => s.isStemLeaf).length, 3);
   for (const s of sepals) {
-    assert.ok(s.bloomTilt > s.budTilt);
+    assert.ok(s.bloomTilt >= s.budTilt);
     assert.ok(s.length > 0);
   }
 
@@ -105,18 +106,18 @@ test("choreography phases span the full sequence without gaps", () => {
   }
 
   assert.equal(getPhaseForTime(1.0), "converge");
-  assert.equal(getPhaseForTime(6.5), "bud");
-  assert.equal(getPhaseForTime(14.0), "bloom");
-  assert.equal(getPhaseForTime(20.0), "macro");
-  assert.equal(getPhaseForTime(25.0), "underside");
-  assert.equal(getPhaseForTime(30.0), "orbit");
+  assert.equal(getPhaseForTime(3.1), "bud");
+  assert.equal(getPhaseForTime(7.5), "bloom");
+  assert.equal(getPhaseForTime(12.5), "macro");
+  assert.equal(getPhaseForTime(16.5), "underside");
+  assert.equal(getPhaseForTime(21.0), "orbit");
 });
 
 test("evaluateSequence transitions cleanly from scattered cloud -> bud -> full bloom", () => {
   const t0 = evaluateSequence(0);
-  const tBud = evaluateSequence(6.8);
-  const tBloom = evaluateSequence(17.0);
-  const tMacro = evaluateSequence(20.2);
+  const tBud = evaluateSequence(3.1);
+  const tBloom = evaluateSequence(10.0);
+  const tMacro = evaluateSequence(12.6);
 
   assert.equal(t0.convergeProgress, 0);
   assert.equal(t0.bloomProgress, 0);
@@ -126,7 +127,7 @@ test("evaluateSequence transitions cleanly from scattered cloud -> bud -> full b
   assert.equal(tBud.bloomProgress, 0);
 
   assert.equal(tBloom.bloomProgress, 1);
-  const tOrbit = evaluateSequence(29.8);
+  const tOrbit = evaluateSequence(21.0);
   const macroDist = Math.hypot(
     tMacro.camera.position.x,
     tMacro.camera.position.y,
