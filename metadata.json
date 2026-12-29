@@ -1,0 +1,6 @@
+{
+  "name": "Love Flower — 117 Languages",
+  "description": "An interactive 3D blooming flower sculpted entirely from 'I love you' in 117 languages, featuring a particle convergence intro, blooming petal choreography, and macro typographic view.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,83 @@
+@import "tailwindcss";
+
+@layer base {
+  html,
+  body,
+  #root {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background-color: #000000;
+    color: #f9e8ee;
+    font-family: "Cormorant Garamond", "Noto Serif", Georgia, serif;
+  }
+}
+
+.font-editorial {
+  font-family: "Cormorant Garamond", "Noto Serif", Georgia, serif;
+}
+
+.font-code {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+/* Custom hairline range sliders for bottom dock */
+input[type="range"].rose-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 2px;
+  background: rgba(244, 178, 198, 0.25);
+  border-radius: 9999px;
+  outline: none;
+  cursor: pointer;
+}
+
+input[type="range"].rose-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 9999px;
+  background: #f4a8c0;
+  border: 1px solid rgba(255, 240, 245, 0.85);
+  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+input[type="range"].rose-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.25);
+}
+
+input[type="range"].rose-slider::-moz-range-thumb {
+  width: 10px;
+  height: 10px;
+  border-radius: 9999px;
+  background: #f4a8c0;
+  border: 1px solid rgba(255, 240, 245, 0.85);
+  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+input[type="range"].rose-slider:focus-visible {
+  outline: 1px solid rgba(244, 178, 198, 0.7);
+  outline-offset: 4px;
+}
+
+/* Minimal scrollbar for 117 languages drawer */
+.rose-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.rose-scroll::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.rose-scroll::-webkit-scrollbar-thumb {
+  background: rgba(244, 168, 192, 0.28);
+  border-radius: 9999px;
+}
+
+.rose-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(244, 168, 192, 0.45);
+}
